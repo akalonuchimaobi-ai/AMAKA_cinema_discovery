@@ -1,0 +1,77 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { KeyRound, Loader2, ShieldCheck } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { claimAdmin, getAdminStatus, loginAdmin } from "@/lib/admin.functions";
+
+export function PasscodeModal({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const navigate = useNavigate();
+  const status = useServerFn(getAdminStatus);
+  const login = useServerFn(loginAdmin);
+  const claim = useServerFn(claimAdmin);
+  const [mode, setMode] = useState<"loading" | "login" | "setup">("loading");
+  const [code, setCode] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setCode(""); setConfirm(""); setError(null); setMode("loading");
+    status().then((s) => {
+      if (s.authenticated) { onOpenChange(false); navigate({ to: "/admin" }); return; }
+      setMode(s.needsSetup ? "setup" : "login");
+    }).catch(() => { setMode("login"); setError("Couldn't reach the server. Try again."); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (mode === "setup" && code !== confirm) return setError("Passcodes don't match.");
+    setBusy(true);
+    try {
+      const r = mode === "setup" ? await claim({ data: { passcode: code } }) : await login({ data: { passcode: code } });
+      if (!r.ok) { setError(r.error); setCode(""); return; }
+      onOpenChange(false);
+      await navigate({ to: "/admin" });
+    } catch {
+      setError("Something went wrong. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-sm border-border bg-card">
+        <DialogHeader className="items-center text-center">
+          <div className="mb-2 grid size-12 place-items-center rounded-full bg-gradient-gold text-primary-foreground shadow-gold">
+            {mode === "setup" ? <ShieldCheck className="size-6" /> : <KeyRound className="size-6" />}
+          </div>
+          <DialogTitle className="font-display text-2xl">{mode === "setup" ? "Create admin passcode" : "Admin access"}</DialogTitle>
+          <DialogDescription>{mode === "setup" ? "First launch: choose a passcode (6+ characters) to protect the dashboard." : "Enter your passcode to open the dashboard."}</DialogDescription>
+        </DialogHeader>
+        {mode === "loading" ? (
+          <div className="grid place-items-center py-6"><Loader2 className="size-6 animate-spin text-primary" /></div>
+        ) : (
+          <form onSubmit={submit} className="space-y-3">
+            <Input type="password" autoFocus autoComplete={mode === "setup" ? "new-password" : "current-password"} placeholder="Passcode"
+              aria-label="Passcode" value={code} onChange={(e) => setCode(e.target.value)} className="h-11 text-center tracking-[0.3em]" />
+            {mode === "setup" && (
+              <Input type="password" autoComplete="new-password" placeholder="Confirm passcode" aria-label="Confirm passcode"
+                value={confirm} onChange={(e) => setConfirm(e.target.value)} className="h-11 text-center tracking-[0.3em]" />
+            )}
+            {error && <p role="alert" className="text-center text-sm text-destructive">{error}</p>}
+            <Button type="submit" className="h-11 w-full" disabled={busy || code.length < (mode === "setup" ? 6 : 1)}>
+              {busy && <Loader2 className="size-4 animate-spin" />}{mode === "setup" ? "Create & unlock" : "Unlock dashboard"}
+            </Button>
+          </form>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
