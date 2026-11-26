@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, KeyRound, Loader2, ShieldCheck } from "lucide-react";
@@ -19,6 +19,8 @@ export function PasscodeModal({ open, onOpenChange }: { open: boolean; onOpenCha
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const latest = useRef("");
+  latest.current = code;
 
   useEffect(() => {
     if (!open) return;
@@ -33,10 +35,10 @@ export function PasscodeModal({ open, onOpenChange }: { open: boolean; onOpenCha
   // Login mode: try the passcode automatically once typing pauses — no submit tap needed.
   useEffect(() => {
     if (mode !== "login" || code.length < 6 || busy) return;
-    const t = window.setTimeout(() => void attempt(), 450);
+    const t = window.setTimeout(() => void attempt(), 700);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [code, mode]);
+  }, [code, mode, busy]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -48,9 +50,11 @@ export function PasscodeModal({ open, onOpenChange }: { open: boolean; onOpenCha
     setError(null);
     if (mode === "setup" && code !== confirm) return setError("Passcodes don't match.");
     setBusy(true);
+    const tried = code;
     try {
-      const r = mode === "setup" ? await claim({ data: { passcode: code } }) : await login({ data: { passcode: code } });
-      if (!r.ok) { setError(r.error); return; }
+      const r = mode === "setup" ? await claim({ data: { passcode: tried } }) : await login({ data: { passcode: tried } });
+      // Still typing? Ignore this stale result — the newer input is checked next.
+      if (!r.ok) { if (latest.current === tried) setError(r.error); return; }
       adminToken.set(r.token);
       setMode("success");
       await navigate({ to: "/admin" });
