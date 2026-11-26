@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getAdminSession, hashPasscode, isAdmin, requireAdmin, safeEqual } from "@/server/admin-session.server";
+import { getAdminSession, hashPasscode, issueAdminToken, isAdmin, requireAdmin, safeEqual } from "@/server/admin-session.server";
 import { PROVIDERS } from "@/lib/metadata/providers";
 import { isSafeMediaUrl, slugify } from "@/lib/catalog";
 
@@ -26,7 +26,7 @@ export const claimAdmin = createServerFn({ method: "POST" })
     if (error) return { ok: false as const, error: "Could not save passcode. Try again." };
     await (await getAdminSession()).update({ admin: true, at: Date.now() });
     await sb.from("sync_logs").insert({ actor: "admin", action: "admin:claim", detail: "Admin passcode created" });
-    return { ok: true as const };
+    return { ok: true as const, token: await issueAdminToken() };
   });
 
 export const loginAdmin = createServerFn({ method: "POST" })
@@ -47,7 +47,7 @@ export const loginAdmin = createServerFn({ method: "POST" })
       return { ok: false as const, error: "Incorrect passcode." };
     }
     await (await getAdminSession()).update({ admin: true, at: Date.now() });
-    return { ok: true as const };
+    return { ok: true as const, token: await issueAdminToken() };
   });
 
 export const logoutAdmin = createServerFn({ method: "POST" }).handler(async () => {

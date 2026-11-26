@@ -1,4 +1,4 @@
-import { useSession } from "@tanstack/react-start/server";
+import { getRequestHeader, useSession } from "@tanstack/react-start/server";
 
 type AdminSession = { admin?: boolean; at?: number };
 
@@ -9,15 +9,40 @@ function sessionConfig() {
     password,
     name: "amaka-admin",
     maxAge: 60 * 60 * 12,
-    cookie: { httpOnly: true, secure: true, sameSite: "lax" as const, path: "/" },
+    cookie: { httpOnly: true, secure: true, sameSite: "none" as const, partitioned: true, path: "/" },
   };
 }
 
 export const getAdminSession = () => useSession<AdminSession>(sessionConfig());
 
+const TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
+
+async function hmac(data: string) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(process.env["SESSION_SECRET"] ?? ""), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return toHex(await crypto.subtle.sign("HMAC", key, enc.encode(data)));
+}
+
+/** Signed bearer token — works even when the browser blocks cookies (e.g. inside the editor preview frame). */
+export async function issueAdminToken() {
+  const exp = String(Date.now() + TOKEN_TTL_MS);
+  return `${exp}.${await hmac(`amaka-admin:${exp}`)}`;
+}
+
+async function tokenValid(token: string | undefined) {
+  if (!token) return false;
+  const [exp, sig] = token.split(".");
+  if (!exp || !sig || Number(exp) < Date.now()) return false;
+  return safeEqual(sig, await hmac(`amaka-admin:${exp}`));
+}
+
 export async function isAdmin(): Promise<boolean> {
-  const s = await getAdminSession();
-  return s.data.admin === true;
+  if (await tokenValid(getRequestHeader("x-amaka-admin") ?? undefined)) return true;
+  try {
+    const s = await getAdminSession();
+    return s.data.admin === true;
+  } catch {
+    return false;
+  }
 }
 
 export async function requireAdmin() {

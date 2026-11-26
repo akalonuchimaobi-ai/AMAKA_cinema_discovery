@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { KeyRound, Loader2, ShieldCheck } from "lucide-react";
+import { CheckCircle2, KeyRound, Loader2, ShieldCheck } from "lucide-react";
+import { adminToken } from "@/lib/admin-token";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,10 +10,11 @@ import { claimAdmin, getAdminStatus, loginAdmin } from "@/lib/admin.functions";
 
 export function PasscodeModal({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const navigate = useNavigate();
+  const router = useRouter();
   const status = useServerFn(getAdminStatus);
   const login = useServerFn(loginAdmin);
   const claim = useServerFn(claimAdmin);
-  const [mode, setMode] = useState<"loading" | "login" | "setup">("loading");
+  const [mode, setMode] = useState<"loading" | "login" | "setup" | "success">("loading");
   const [code, setCode] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -42,14 +44,18 @@ export function PasscodeModal({ open, onOpenChange }: { open: boolean; onOpenCha
   }
 
   async function attempt() {
+    if (busy || mode === "success") return;
     setError(null);
     if (mode === "setup" && code !== confirm) return setError("Passcodes don't match.");
     setBusy(true);
     try {
       const r = mode === "setup" ? await claim({ data: { passcode: code } }) : await login({ data: { passcode: code } });
       if (!r.ok) { setError(r.error); return; }
-      onOpenChange(false);
+      adminToken.set(r.token);
+      setMode("success");
       await navigate({ to: "/admin" });
+      await router.invalidate();
+      onOpenChange(false);
     } catch {
       setError("Something went wrong. Try again.");
     } finally {
@@ -67,7 +73,11 @@ export function PasscodeModal({ open, onOpenChange }: { open: boolean; onOpenCha
           <DialogTitle className="font-display text-2xl">{mode === "setup" ? "Create admin passcode" : "Admin access"}</DialogTitle>
           <DialogDescription>{mode === "setup" ? "First launch: choose a passcode (6+ characters) to protect the dashboard." : "Type your passcode — the dashboard opens automatically when it matches."}</DialogDescription>
         </DialogHeader>
-        {mode === "loading" ? (
+        {mode === "success" ? (
+          <div role="status" className="flex flex-col items-center gap-2 py-4 text-primary">
+            <CheckCircle2 className="size-10" /><p className="font-medium">Access granted — opening dashboard…</p>
+          </div>
+        ) : mode === "loading" ? (
           <div className="grid place-items-center py-6"><Loader2 className="size-6 animate-spin text-primary" /></div>
         ) : (
           <form onSubmit={submit} className="space-y-3">

@@ -7,6 +7,7 @@ import { CheckCircle2, CircleSlash, KeyRound, Loader2, LogOut, Pencil, Plus, Ref
 import {
   addMirror, changePasscode, deleteTitle, getAdminStatus, getDashboard, logoutAdmin, saveProvider, saveSettings, saveTitle, syncNow, syncSearch, updateMirror,
 } from "@/lib/admin.functions";
+import { adminToken } from "@/lib/admin-token";
 import { PasscodeModal } from "@/components/amaka/PasscodeModal";
 import { MediaImage } from "@/components/amaka/MediaImage";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import type { Title } from "@/lib/catalog";
 
 export const Route = createFileRoute("/admin")({
+  ssr: false,
   loader: () => getAdminStatus(),
   head: () => ({ meta: [{ title: "Admin Dashboard — AMAKA" }, { name: "description", content: "AMAKA catalog administration." }, { property: "og:title", content: "AMAKA Admin" }, { property: "og:description", content: "Catalog administration" }, { name: "robots", content: "noindex" }] }),
   component: AdminPage,
@@ -41,7 +43,7 @@ function AdminPage() {
           <p className="mt-2 text-muted-foreground">Unlock with your passcode to manage AMAKA.</p>
           <Button className="mt-6" onClick={() => setGate(true)}>Enter passcode</Button>
         </div>
-        <PasscodeModal open={gate} onOpenChange={(o) => { setGate(o); if (!o) router.invalidate(); }} />
+        <PasscodeModal open={gate} onOpenChange={(o) => { setGate(o); if (!o) void router.invalidate(); }} />
       </main>
     );
   return <Dashboard />;
@@ -67,7 +69,7 @@ function Dashboard() {
           <p className="text-xs uppercase tracking-[0.3em] text-primary">Control room</p>
           <h1 className="font-display text-3xl md:text-4xl">Admin Dashboard</h1>
         </div>
-        <Button variant="outline" onClick={async () => { await logout(); qc.removeQueries({ queryKey: ["admin"] }); router.invalidate(); }}><LogOut />Lock</Button>
+        <Button variant="outline" onClick={async () => { await logout(); adminToken.clear(); qc.removeQueries({ queryKey: ["admin"] }); router.invalidate(); }}><LogOut />Lock</Button>
       </div>
       <Tabs defaultValue="sync">
         <TabsList className="no-scrollbar mb-6 flex h-auto w-full justify-start overflow-x-auto bg-secondary p-1">
