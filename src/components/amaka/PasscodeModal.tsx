@@ -28,14 +28,26 @@ export function PasscodeModal({ open, onOpenChange }: { open: boolean; onOpenCha
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  // Login mode: try the passcode automatically once typing pauses — no submit tap needed.
+  useEffect(() => {
+    if (mode !== "login" || code.length < 6 || busy) return;
+    const t = window.setTimeout(() => void attempt(), 450);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, mode]);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    await attempt();
+  }
+
+  async function attempt() {
     setError(null);
     if (mode === "setup" && code !== confirm) return setError("Passcodes don't match.");
     setBusy(true);
     try {
       const r = mode === "setup" ? await claim({ data: { passcode: code } }) : await login({ data: { passcode: code } });
-      if (!r.ok) { setError(r.error); setCode(""); return; }
+      if (!r.ok) { setError(r.error); return; }
       onOpenChange(false);
       await navigate({ to: "/admin" });
     } catch {
@@ -53,14 +65,14 @@ export function PasscodeModal({ open, onOpenChange }: { open: boolean; onOpenCha
             {mode === "setup" ? <ShieldCheck className="size-6" /> : <KeyRound className="size-6" />}
           </div>
           <DialogTitle className="font-display text-2xl">{mode === "setup" ? "Create admin passcode" : "Admin access"}</DialogTitle>
-          <DialogDescription>{mode === "setup" ? "First launch: choose a passcode (6+ characters) to protect the dashboard." : "Enter your passcode to open the dashboard."}</DialogDescription>
+          <DialogDescription>{mode === "setup" ? "First launch: choose a passcode (6+ characters) to protect the dashboard." : "Type your passcode — the dashboard opens automatically when it matches."}</DialogDescription>
         </DialogHeader>
         {mode === "loading" ? (
           <div className="grid place-items-center py-6"><Loader2 className="size-6 animate-spin text-primary" /></div>
         ) : (
           <form onSubmit={submit} className="space-y-3">
             <Input type="password" autoFocus autoComplete={mode === "setup" ? "new-password" : "current-password"} placeholder="Passcode"
-              aria-label="Passcode" value={code} onChange={(e) => setCode(e.target.value)} className="h-11 text-center tracking-[0.3em]" />
+              aria-label="Passcode" value={code} onChange={(e) => { setCode(e.target.value); setError(null); }} className="h-11 text-center tracking-[0.3em]" />
             {mode === "setup" && (
               <Input type="password" autoComplete="new-password" placeholder="Confirm passcode" aria-label="Confirm passcode"
                 value={confirm} onChange={(e) => setConfirm(e.target.value)} className="h-11 text-center tracking-[0.3em]" />

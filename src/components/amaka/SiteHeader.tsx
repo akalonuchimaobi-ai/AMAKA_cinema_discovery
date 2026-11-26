@@ -36,17 +36,17 @@ export function SiteHeader() {
           <span className="font-display text-2xl tracking-[0.18em] text-gradient-gold">AMAKA</span>
           <span className="ml-2 hidden text-[10px] uppercase tracking-[0.3em] text-muted-foreground lg:inline">Cinema Without Borders</span>
         </Link>
-        <form className="relative ml-auto w-full max-w-xs" onSubmit={(e) => { e.preventDefault(); submit(q); }} role="search">
+        <form className="relative ml-auto w-full max-w-sm" onSubmit={(e) => { e.preventDefault(); submit(q); }} role="search">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <input value={q} onChange={(e) => { setQ(e.target.value); if (pathname === "/") submit(e.target.value); }}
             placeholder="Search films, series, countries…" aria-label="Search catalog"
-            className="h-10 w-full rounded-full border border-input bg-secondary/70 pl-9 pr-8 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring" />
-          {q && <button type="button" onClick={() => { setQ(""); submit(""); }} aria-label="Clear search" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"><X className="size-4" /></button>}
+            className="h-10 w-full rounded-full border border-input bg-secondary/70 pl-9 pr-20 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring" />
+          {q && <button type="button" onClick={() => { setQ(""); submit(""); }} aria-label="Clear search" className="absolute right-12 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"><X className="size-4" /></button>}
+          <button type="button" onClick={() => setGate(true)} aria-label="Admin" title="Admin"
+            className="absolute right-1 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-gradient-gold text-primary-foreground shadow-gold transition hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Lock className="size-3.5" />
+          </button>
         </form>
-        <button onClick={() => setGate(true)} aria-label="Admin"
-          className="grid size-10 shrink-0 place-items-center rounded-full border border-border bg-secondary/70 text-muted-foreground transition hover:border-primary hover:text-primary">
-          <Lock className="size-4" />
-        </button>
       </div>
       <PasscodeModal open={gate} onOpenChange={setGate} />
     </header>
