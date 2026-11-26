@@ -130,6 +130,7 @@ function Home() {
       ) : (
         <div className="mx-auto max-w-[1600px] space-y-10 pt-8">
           <TitleRow label="Continue watching" titles={titles.filter((t) => continueIds.includes(t.id))} />
+          {(data.collections ?? []).map((c) => { const list = c.title_ids.map((id) => titles.find((t) => t.id === id)).filter((t): t is Title => !!t); return <TitleRow key={c.id} label={c.name} titles={list} />; })}
           <TitleRow label="Top rated" titles={[...titles].sort((a, b) => b.rating - a.rating).slice(0, 16)} />
           <TitleRow label="Series" titles={titles.filter((t) => t.media_type === "tv").slice(0, 20)} />
           <TitleRow label="African cinema" titles={titles.filter((t) => ["Nigeria", "Ghana", "Kenya", "Tanzania", "South Africa", "Senegal"].includes(t.origin_country))} />

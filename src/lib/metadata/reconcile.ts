@@ -88,6 +88,12 @@ export function mergeIntoExisting(existing: Title, incoming: TitleRow): Partial<
   for (const f of fillOnly) {
     if (!present(existing[f]) && present(incoming[f])) (patch as Record<string, unknown>)[f] = incoming[f];
   }
+  // Self-fill placeholders left by earlier imports (applies to curated titles too — only empty/generic values).
+  if ((!existing.origin_country || existing.origin_country === "International") && incoming.origin_country && incoming.origin_country !== "International") patch.origin_country = incoming.origin_country;
+  if ((!existing.categories?.length || (existing.categories.length === 1 && existing.categories[0] === "Drama")) && incoming.categories.length && incoming.categories.join() !== "Drama") patch.categories = incoming.categories;
+  if (!existing.language && incoming.language) patch.language = incoming.language;
+  if ((!existing.rating || Number(existing.rating) === 0) && incoming.rating > 0) patch.rating = incoming.rating;
+  if (existing.synopsis.trim() === `${existing.title} (${existing.year}).` && incoming.synopsis && incoming.synopsis !== `${incoming.title} (${incoming.year}).`) patch.synopsis = incoming.synopsis;
   if (!existing.locked) {
     if (present(incoming.rating) && incoming.rating > 0 && incoming.rating !== Number(existing.rating)) patch.rating = incoming.rating;
     if (present(incoming.poster_url) && incoming.poster_url !== existing.poster_url && !existing.poster_url?.startsWith("/")) patch.poster_url = incoming.poster_url;

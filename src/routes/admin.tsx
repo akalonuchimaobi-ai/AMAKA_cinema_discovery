@@ -5,8 +5,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CheckCircle2, CircleSlash, KeyRound, Loader2, LogOut, Pencil, Plus, RefreshCw, Search, Star, Trash2, XCircle } from "lucide-react";
 import {
-  addMirror, changePasscode, deleteTitle, getAdminStatus, getDashboard, logoutAdmin, saveProvider, saveSettings, saveTitle, syncNow, syncSearch, updateMirror,
+  addMirror, changePasscode, deleteTitle, getAdminStatus, getDashboard, logoutAdmin, saveProvider, saveSettings, saveTitle, syncNow, syncSearch, updateMirror, autoEditNow, selfFillNow,
 } from "@/lib/admin.functions";
+import { AiStudio, AiSynopsisButton } from "@/components/amaka/AiStudio";
 import { adminToken } from "@/lib/admin-token";
 import { PasscodeModal } from "@/components/amaka/PasscodeModal";
 import { MediaImage } from "@/components/amaka/MediaImage";
@@ -76,12 +77,14 @@ function Dashboard() {
           <TabsTrigger value="sync">Sync</TabsTrigger>
           <TabsTrigger value="catalog">Catalog ({d.titles.length})</TabsTrigger>
           <TabsTrigger value="sources">Sources & keys</TabsTrigger>
+          <TabsTrigger value="ai">AI Studio</TabsTrigger>
           <TabsTrigger value="settings">Settings</TabsTrigger>
           <TabsTrigger value="logs">Activity</TabsTrigger>
         </TabsList>
         <TabsContent value="sync"><SyncPanel d={d} onDone={refresh} /></TabsContent>
         <TabsContent value="catalog"><CatalogPanel d={d} onDone={refresh} /></TabsContent>
         <TabsContent value="sources"><SourcesPanel d={d} onDone={refresh} /></TabsContent>
+        <TabsContent value="ai"><AiStudio titles={d.titles} onDone={refresh} /></TabsContent>
         <TabsContent value="settings"><SettingsPanel d={d} onDone={refresh} /></TabsContent>
         <TabsContent value="logs"><LogsPanel d={d} /></TabsContent>
       </Tabs>
@@ -131,6 +134,7 @@ function SyncPanel({ d, onDone }: { d: Dash; onDone: () => void }) {
           {sync.data && <Attempts list={sync.data.attempts} />}
         </div>
       </Panel>
+      <MaintenancePanel onDone={onDone} />
       <Panel title="Fetch a specific title" desc="Searches all sources at once and reconciles the results before adding.">
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); look.mutate(false); }}>
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="e.g. Parasite, Shōgun, Lionheart" aria-label="Title to fetch" />
@@ -155,6 +159,24 @@ function SyncPanel({ d, onDone }: { d: Dash; onDone: () => void }) {
         )}
       </Panel>
     </div>
+  );
+}
+
+function MaintenancePanel({ onDone }: { onDone: () => void }) {
+  const edit = useServerFn(autoEditNow);
+  const fill = useServerFn(selfFillNow);
+  const ae = useMutation({ mutationFn: () => edit(), onSuccess: (r) => { toast.success(r.detail); onDone(); }, onError: () => toast.error("Auto-edit failed") });
+  const sf = useMutation({ mutationFn: () => fill(), onSuccess: (r) => { toast.success(r.detail); onDone(); }, onError: () => toast.error("Self-fill failed") });
+  const changes = (ae.data?.changes ?? []).concat(sf.data?.changes ?? []);
+  return (
+    <Panel title="Self-fill & auto-edit" desc="Self-fill looks up incomplete titles across every source and fills only empty or placeholder fields. Auto-edit tidies names, genres, countries, languages and broken links. Both also run after every sync; curated (locked) values are never rewritten.">
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" onClick={() => sf.mutate()} disabled={sf.isPending}>{sf.isPending ? <Loader2 className="animate-spin" /> : <Search />}Self-fill missing data</Button>
+        <Button variant="secondary" onClick={() => ae.mutate()} disabled={ae.isPending}>{ae.isPending ? <Loader2 className="animate-spin" /> : <Pencil />}Auto-edit catalog</Button>
+      </div>
+      {changes.length > 0 && <ul className="mt-3 max-h-40 space-y-1 overflow-y-auto text-xs text-muted-foreground">{changes.map((c) => <li key={c}>{c}</li>)}</ul>}
+      {(ae.data && !ae.data.fixed) || (sf.data && !sf.data.filled) ? <p className="mt-3 text-xs text-muted-foreground">Nothing needed changing.</p> : null}
+    </Panel>
   );
 }
 
@@ -223,7 +245,7 @@ function TitleEditor({ form: initial, d, onClose, onSaved }: { form: Form; d: Da
         <DialogHeader><DialogTitle className="font-display text-2xl">{f.id ? "Edit title" : "Add title"}</DialogTitle><DialogDescription>Links accept https:// images, MP4, HLS (.m3u8) or YouTube.</DialogDescription></DialogHeader>
         <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">{field("title", "Title")}</div>
-          <div className="space-y-1 sm:col-span-2"><Label htmlFor="f-syn">Synopsis</Label><Textarea id="f-syn" rows={3} value={f.synopsis} onChange={(e) => set("synopsis", e.target.value)} /></div>
+          <div className="space-y-1 sm:col-span-2"><div className="flex items-center justify-between"><Label htmlFor="f-syn">Synopsis</Label>{f.id && <AiSynopsisButton id={f.id} onText={(t) => set("synopsis", t)} />}</div><Textarea id="f-syn" rows={3} value={f.synopsis} onChange={(e) => set("synopsis", e.target.value)} /></div>
           {field("year", "Year", "number")}{field("runtime_minutes", "Runtime (min)", "number")}
           {field("language", "Language")}{field("origin_country", "Country")}
           {field("categories", "Genres (comma separated)")}{field("rating", "Rating (0–10)", "number")}

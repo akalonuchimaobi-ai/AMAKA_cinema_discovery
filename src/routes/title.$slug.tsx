@@ -103,7 +103,7 @@ function TitlePage() {
         </div>
       </section>
       <div className="mx-auto max-w-[1600px] pt-6"><TitleRow label="More like this" titles={more} /></div>
-      <PlayerModal open={open} onOpenChange={setPlayer} title={title} queue={queue} />
+      <PlayerModal open={open} onOpenChange={setPlayer} title={title} queue={queue} subtitles={data.subtitles} />
     </main>
   );
 }

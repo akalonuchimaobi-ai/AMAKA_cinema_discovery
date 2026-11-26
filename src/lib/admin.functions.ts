@@ -207,3 +207,15 @@ export const syncSearch = createServerFn({ method: "POST" })
     const { syncByQuery } = await import("@/server/sync.server");
     return syncByQuery(await db(), data.query, data.commit);
   });
+
+export const autoEditNow = createServerFn({ method: "POST" }).handler(async () => {
+  await requireAdmin();
+  const { runAutoEdit } = await import("@/server/sync.server");
+  return runAutoEdit(await db(), "admin");
+});
+
+export const selfFillNow = createServerFn({ method: "POST" }).handler(async () => {
+  await requireAdmin();
+  const { runSelfFill } = await import("@/server/sync.server");
+  return runSelfFill(await db(), "admin", 12);
+});

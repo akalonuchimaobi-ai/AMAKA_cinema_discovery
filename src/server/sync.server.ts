@@ -1,6 +1,7 @@
 import { PROVIDERS, providerById } from "@/lib/metadata/providers";
 import { candidateToNewTitle, mergeIntoExisting, reconcileCandidates, sameWork, type MetadataCandidate } from "@/lib/metadata/reconcile";
 import { slugify, type Title } from "@/lib/catalog";
+import { autoEditPatch, missingFields } from "@/lib/metadata/autoedit";
 
 type Admin = (typeof import("@/integrations/supabase/client.server"))["supabaseAdmin"];
 export type Attempt = { provider: string; status: "hit" | "miss" | "skipped" | "error"; detail: string };
@@ -103,6 +104,53 @@ export async function runGlobalSync(db: Admin, actor: string) {
   }
   const detail = `+${counts.created} new · ${counts.updated} refreshed · ${counts.unchanged} unchanged${counts.error ? ` · ${counts.error} errors` : ""}`;
   await log(db, actor, "catalog:sync", detail);
+  try { await runAutoEdit(db, actor); await runSelfFill(db, actor, 6); } catch { /* maintenance is best-effort */ }
   await db.from("platform_settings").upsert({ key: "sync_state", value: { lastRunAt: new Date().toISOString(), lastResult: detail }, updated_at: new Date().toISOString() });
   return { attempts, counts, detail };
+}
+
+/** Auto-Edit: normalise every catalog record (curated values are never rewritten). */
+export async function runAutoEdit(db: Admin, actor: string) {
+  const { data } = await db.from("titles").select("*");
+  let fixed = 0;
+  const changes: string[] = [];
+  for (const t of (data ?? []) as Title[]) {
+    const patch = autoEditPatch({ ...t, rating: Number(t.rating) });
+    if (!Object.keys(patch).length) continue;
+    const { error } = await db.from("titles").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", t.id);
+    if (!error) { fixed++; changes.push(`${t.title}: ${Object.keys(patch).join(", ")}`); }
+  }
+  const detail = `${fixed} titles cleaned`;
+  await log(db, actor, "catalog:autoedit", detail);
+  return { fixed, changes: changes.slice(0, 50), detail };
+}
+
+/** Self-Fill: look up incomplete titles across providers and fill only missing/placeholder fields. */
+export async function runSelfFill(db: Admin, actor: string, limit = 12) {
+  const { data } = await db.from("titles").select("*").order("updated_at", { ascending: true });
+  const all = (data ?? []) as Title[];
+  const todo = all.filter((t) => missingFields(t).length).slice(0, limit);
+  const providers = (await loadProviders(db)).filter((p) => p.enabled && (!p.def.needsKey || p.api_key));
+  let filled = 0;
+  const changes: string[] = [];
+  for (const t of todo) {
+    const hits = (await Promise.all(providers.map((p) => p.def.search(t.title, p.api_key).catch(() => null))))
+      .filter((h): h is MetadataCandidate => !!h && slugify(h.title) === slugify(t.title));
+    const merged = reconcileCandidates(hits);
+    if (!merged) continue;
+    const patch = mergeIntoExisting({ ...t, rating: Number(t.rating) }, candidateToNewTitle(merged, t.id));
+    if (Object.keys(patch).length) {
+      await db.from("titles").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", t.id);
+      filled++; changes.push(`${t.title}: ${Object.keys(patch).join(", ")}`);
+    } else {
+      await db.from("titles").update({ updated_at: new Date().toISOString() }).eq("id", t.id);
+    }
+    if (merged.director) {
+      const { data: c } = await db.from("cast_members").select("id").eq("title_id", t.id).eq("role", "director").maybeSingle();
+      if (!c) await db.from("cast_members").insert({ title_id: t.id, name: merged.director, role: "director" });
+    }
+  }
+  const detail = `${filled}/${todo.length} incomplete titles filled`;
+  await log(db, actor, "catalog:selffill", detail);
+  return { checked: todo.length, filled, changes, detail };
 }

@@ -67,6 +67,33 @@ export type Database = {
           },
         ]
       }
+      collections: {
+        Row: {
+          created_at: string
+          description: string
+          id: string
+          name: string
+          position: number
+          title_ids: string[]
+        }
+        Insert: {
+          created_at?: string
+          description?: string
+          id?: string
+          name: string
+          position?: number
+          title_ids?: string[]
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          id?: string
+          name?: string
+          position?: number
+          title_ids?: string[]
+        }
+        Relationships: []
+      }
       platform_settings: {
         Row: {
           key: string
@@ -140,6 +167,41 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "stream_mirrors_title_id_fkey"
+            columns: ["title_id"]
+            isOneToOne: false
+            referencedRelation: "titles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      subtitle_tracks: {
+        Row: {
+          created_at: string
+          id: string
+          label: string
+          lang: string
+          title_id: string
+          vtt: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          label: string
+          lang: string
+          title_id: string
+          vtt: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          label?: string
+          lang?: string
+          title_id?: string
+          vtt?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subtitle_tracks_title_id_fkey"
             columns: ["title_id"]
             isOneToOne: false
             referencedRelation: "titles"

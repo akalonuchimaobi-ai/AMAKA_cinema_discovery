@@ -8,6 +8,13 @@
       "when": 1795678116059,
       "tag": "0000_amaka_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795680175797,
+      "tag": "0001_subtitles_collections",
+      "breakpoints": true
     }
   ]
 }
