@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## AMAKA architecture
+- Admin access is a shared passcode (PBKDF2 hash in `admin_credential`, or `ADMIN_PASSCODE` env override) unlocking an encrypted `useSession` cookie; every admin server function calls `requireAdmin()` first. Why: owner wanted a passcode gate, not user accounts.
+- Private tables (`admin_credential`, `provider_settings`, `sync_logs`, `watch_history`) have no anon/authenticated grants; only server functions touch them via the service-role client. Why: provider API keys must never reach the browser.
+- Metadata providers live in `src/lib/metadata/providers.ts` as adapters behind one `ProviderDef` interface; `reconcile.ts` merges by provider priority and never overwrites curated (`locked`) fields. Why: add sources without touching sync logic.
+- Scheduled sync hits `/api/public/cron/sync` (managed cron, every 6h) which respects the admin's interval setting.
+- Player tries active mirrors by priority, then `video_url`, then `trailer_url`; hls.js is dynamically imported client-side only.

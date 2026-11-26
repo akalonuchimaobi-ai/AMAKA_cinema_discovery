@@ -318,7 +318,7 @@ function SettingsPanel({ d, onDone }: { d: Dash; onDone: () => void }) {
           <div className="space-y-1"><Label htmlFor="s-tag">Tagline</Label><Input id="s-tag" value={f.tagline} onChange={(e) => setF({ ...f, tagline: e.target.value })} /></div>
           <label className="flex items-center gap-2 text-sm"><Switch checked={f.autoSyncEnabled} onCheckedChange={(v) => setF({ ...f, autoSyncEnabled: v })} />Automatic sync</label>
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1"><Label htmlFor="s-h">Sync every (hours)</Label><Input id="s-h" type="number" value={f.autoSyncHours} onChange={(e) => setF({ ...f, autoSyncHours: Number(e.target.value) })} /></div>
+            <div className="space-y-1"><Label htmlFor="s-h">Sync every (hours, checked every 6h)</Label><Input id="s-h" type="number" value={f.autoSyncHours} onChange={(e) => setF({ ...f, autoSyncHours: Number(e.target.value) })} /></div>
             <div className="space-y-1"><Label htmlFor="s-m">Max new titles per sync</Label><Input id="s-m" type="number" value={f.maxNewPerSync} onChange={(e) => setF({ ...f, maxNewPerSync: Number(e.target.value) })} /></div>
           </div>
           <Button type="submit" className="justify-self-start">Save settings</Button>
